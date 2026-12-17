@@ -41,6 +41,14 @@ class StreamService : LifecycleService() {
         @Volatile var running = false
         @Volatile var extraRotation = 0
         @Volatile var useFront = false
+        @Volatile var resolutionIndex = 1
+        @Volatile var qualityIndex = 1
+        val RESOLUTIONS = listOf(
+            "360p" to Size(640, 360),
+            "720p" to Size(1280, 720),
+            "1080p" to Size(1920, 1080)
+        )
+        val QUALITIES = listOf(60, 80, 95)
         const val ACTION_SWITCH = "com.usbwebcam.SWITCH"
         const val PORT = 5000
         const val TYPE_VIDEO = 1
@@ -150,7 +158,7 @@ class StreamService : LifecycleService() {
     private fun bindCamera() {
         val provider = cameraProvider ?: return
         val analysis = ImageAnalysis.Builder()
-            .setTargetResolution(Size(1280, 720))
+            .setTargetResolution(RESOLUTIONS[resolutionIndex].second)
             .setTargetRotation(Surface.ROTATION_90)
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
@@ -177,7 +185,7 @@ class StreamService : LifecycleService() {
                 bmp = rotated
             }
             jpegBuffer.reset()
-            bmp.compress(Bitmap.CompressFormat.JPEG, 80, jpegBuffer)
+            bmp.compress(Bitmap.CompressFormat.JPEG, QUALITIES[qualityIndex], jpegBuffer)
             bmp.recycle()
             val bytes = jpegBuffer.toByteArray()
             send(TYPE_VIDEO, bytes, bytes.size)

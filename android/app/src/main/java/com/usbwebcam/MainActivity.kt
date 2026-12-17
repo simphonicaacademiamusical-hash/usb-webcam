@@ -10,6 +10,7 @@ import android.view.Gravity
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 
 class MainActivity : Activity() {
@@ -18,6 +19,8 @@ class MainActivity : Activity() {
     private lateinit var toggle: Button
     private lateinit var rotate: Button
     private lateinit var switchCam: Button
+    private lateinit var resolution: Button
+    private lateinit var quality: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -35,11 +38,20 @@ class MainActivity : Activity() {
         toggle = Button(this)
         rotate = Button(this)
         switchCam = Button(this)
+        resolution = Button(this)
+        quality = Button(this)
         layout.addView(status)
         layout.addView(toggle)
         layout.addView(rotate)
         layout.addView(switchCam)
-        setContentView(layout)
+        layout.addView(resolution)
+        layout.addView(quality)
+
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(layout)
+        }
+        setContentView(scroll)
 
         toggle.setOnClickListener {
             if (StreamService.running) stopStream() else startWithPermissions()
@@ -50,11 +62,18 @@ class MainActivity : Activity() {
         }
         switchCam.setOnClickListener {
             StreamService.useFront = !StreamService.useFront
-            if (StreamService.running) {
-                startService(
-                    Intent(this, StreamService::class.java).setAction(StreamService.ACTION_SWITCH)
-                )
-            }
+            rebindCamera()
+            refresh()
+        }
+        resolution.setOnClickListener {
+            StreamService.resolutionIndex =
+                (StreamService.resolutionIndex + 1) % StreamService.RESOLUTIONS.size
+            rebindCamera()
+            refresh()
+        }
+        quality.setOnClickListener {
+            StreamService.qualityIndex =
+                (StreamService.qualityIndex + 1) % StreamService.QUALITIES.size
             refresh()
         }
         refresh()
@@ -65,11 +84,21 @@ class MainActivity : Activity() {
         refresh()
     }
 
+    private fun rebindCamera() {
+        if (StreamService.running) {
+            startService(
+                Intent(this, StreamService::class.java).setAction(StreamService.ACTION_SWITCH)
+            )
+        }
+    }
+
     private fun refresh() {
         val on = StreamService.running
         toggle.text = if (on) "Parar transmissão" else "Iniciar transmissão"
         rotate.text = "Girar imagem (${StreamService.extraRotation}°)"
         switchCam.text = if (StreamService.useFront) "Câmera: frontal (trocar)" else "Câmera: traseira (trocar)"
+        resolution.text = "Resolução: ${StreamService.RESOLUTIONS[StreamService.resolutionIndex].first} (trocar)"
+        quality.text = "Qualidade JPEG: ${StreamService.QUALITIES[StreamService.qualityIndex]} (trocar)"
         status.text = if (on) {
             "Transmitindo na porta ${StreamService.PORT}.\n\nNo PC, rode:\nadb forward tcp:${StreamService.PORT} tcp:${StreamService.PORT}"
         } else {
