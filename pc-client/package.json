@@ -1,0 +1,12 @@
+{
+  "name": "usb-webcam-pc",
+  "version": "1.0.0",
+  "description": "Janela de controle da ponte do celular para o OBS",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^45.8.1"
+  }
+}
