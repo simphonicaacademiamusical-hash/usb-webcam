@@ -40,6 +40,8 @@ class StreamService : LifecycleService() {
     companion object {
         @Volatile var running = false
         @Volatile var extraRotation = 0
+        @Volatile var useFront = false
+        const val ACTION_SWITCH = "com.usbwebcam.SWITCH"
         const val PORT = 5000
         const val TYPE_VIDEO = 1
         const val TYPE_AUDIO = 2
@@ -53,6 +55,7 @@ class StreamService : LifecycleService() {
     private var output: DataOutputStream? = null
     private var serverSocket: ServerSocket? = null
     private var audioRecord: AudioRecord? = null
+    private var cameraProvider: ProcessCameraProvider? = null
     @Volatile private var audioActive = false
     private val jpegBuffer = ByteArrayOutputStream(256 * 1024)
 
@@ -67,6 +70,7 @@ class StreamService : LifecycleService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
+        if (intent?.action == ACTION_SWITCH) bindCamera()
         return START_NOT_STICKY
     }
 
@@ -138,17 +142,27 @@ class StreamService : LifecycleService() {
     private fun startCamera() {
         val future = ProcessCameraProvider.getInstance(this)
         future.addListener({
-            val provider = future.get()
-            val analysis = ImageAnalysis.Builder()
-                .setTargetResolution(Size(1280, 720))
-                .setTargetRotation(Surface.ROTATION_90)
-                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
-                .build()
-            analysis.setAnalyzer(analysisExecutor) { image -> processImage(image) }
-            provider.unbindAll()
-            provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, analysis)
+            cameraProvider = future.get()
+            bindCamera()
         }, ContextCompat.getMainExecutor(this))
+    }
+
+    private fun bindCamera() {
+        val provider = cameraProvider ?: return
+        val analysis = ImageAnalysis.Builder()
+            .setTargetResolution(Size(1280, 720))
+            .setTargetRotation(Surface.ROTATION_90)
+            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
+            .build()
+        analysis.setAnalyzer(analysisExecutor) { image -> processImage(image) }
+        val selector = if (useFront) CameraSelector.DEFAULT_FRONT_CAMERA
+                       else CameraSelector.DEFAULT_BACK_CAMERA
+        provider.unbindAll()
+        try {
+            provider.bindToLifecycle(this, selector, analysis)
+        } catch (_: Exception) {
+        }
     }
 
     private fun processImage(image: ImageProxy) {

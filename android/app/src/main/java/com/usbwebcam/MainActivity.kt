@@ -17,6 +17,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var toggle: Button
     private lateinit var rotate: Button
+    private lateinit var switchCam: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,9 +34,11 @@ class MainActivity : Activity() {
         }
         toggle = Button(this)
         rotate = Button(this)
+        switchCam = Button(this)
         layout.addView(status)
         layout.addView(toggle)
         layout.addView(rotate)
+        layout.addView(switchCam)
         setContentView(layout)
 
         toggle.setOnClickListener {
@@ -43,6 +46,15 @@ class MainActivity : Activity() {
         }
         rotate.setOnClickListener {
             StreamService.extraRotation = (StreamService.extraRotation + 90) % 360
+            refresh()
+        }
+        switchCam.setOnClickListener {
+            StreamService.useFront = !StreamService.useFront
+            if (StreamService.running) {
+                startService(
+                    Intent(this, StreamService::class.java).setAction(StreamService.ACTION_SWITCH)
+                )
+            }
             refresh()
         }
         refresh()
@@ -57,6 +69,7 @@ class MainActivity : Activity() {
         val on = StreamService.running
         toggle.text = if (on) "Parar transmissão" else "Iniciar transmissão"
         rotate.text = "Girar imagem (${StreamService.extraRotation}°)"
+        switchCam.text = if (StreamService.useFront) "Câmera: frontal (trocar)" else "Câmera: traseira (trocar)"
         status.text = if (on) {
             "Transmitindo na porta ${StreamService.PORT}.\n\nNo PC, rode:\nadb forward tcp:${StreamService.PORT} tcp:${StreamService.PORT}"
         } else {
